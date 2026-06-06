@@ -26,3 +26,28 @@ The plugin marks `RuriLib` as `Private=false`, so it is used for compilation but
 For user-facing plugin and external library documentation, see the docs site:
 - https://docs.openbullet.dev/docs/plugins/general-info
 - https://docs.openbullet.dev/docs/lolicode/external-libraries
+
+## Packaging
+Download `model.onnx` from https://huggingface.co/toandev/OCR-for-Captcha and place it at:
+
+```powershell
+OB2CaptchaOcrPlugin\Models\Toandev\model.onnx
+```
+
+Then run:
+
+```powershell
+dotnet msbuild OB2CaptchaOcrPlugin\OB2CaptchaOcrPlugin.csproj -t:PackagePlugin -p:Configuration=Release
+```
+
+The package folder will be created at:
+
+```powershell
+artifacts\OB2CaptchaOcrPlugin
+```
+
+You can override the model path if needed:
+
+```powershell
+dotnet msbuild OB2CaptchaOcrPlugin\OB2CaptchaOcrPlugin.csproj -t:PackagePlugin -p:ToandevModelPath=C:\path\to\model.onnx
+```

@@ -3,7 +3,14 @@
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <RuriLibProjectPath>$(OpenBullet2Root)\RuriLib\RuriLib.csproj</RuriLibProjectPath>
     <RuriLibAssemblyPath>$(OpenBullet2PluginSdkDir)\RuriLib.dll</RuriLibAssemblyPath>
+    <PluginPackageDir Condition="'$(PluginPackageDir)' == ''">$(MSBuildThisFileDirectory)..\artifacts\OB2CaptchaOcrPlugin</PluginPackageDir>
+    <ToandevModelPath Condition="'$(ToandevModelPath)' == ''">$(MSBuildThisFileDirectory)Models\Toandev\model.onnx</ToandevModelPath>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.26.0" />
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" ExcludeAssets="runtime" />
+  </ItemGroup>
 
   <ItemGroup Condition="Exists('$(RuriLibProjectPath)')">
     <ProjectReference Include="$(RuriLibProjectPath)" Private="false" />
@@ -19,5 +26,22 @@
   <Target Name="ValidateRuriLibReference" BeforeTargets="ResolveReferences"
           Condition="!Exists('$(RuriLibProjectPath)') and !Exists('$(RuriLibAssemblyPath)')">
     <Error Text="Could not find RuriLib. Clone OpenBullet2 next to this repo or set OpenBullet2PluginSdkDir to a folder containing RuriLib.dll." />
+  </Target>
+
+  <Target Name="PackagePlugin" DependsOnTargets="Build">
+    <Error Condition="!Exists('$(ToandevModelPath)')"
+           Text="Could not find the Toandev OCR model at '$(ToandevModelPath)'. Download model.onnx from https://huggingface.co/toandev/OCR-for-Captcha/blob/main/model.onnx or pass -p:ToandevModelPath=&lt;path&gt;." />
+
+    <RemoveDir Directories="$(PluginPackageDir)" />
+    <MakeDir Directories="$(PluginPackageDir)" />
+
+    <ItemGroup>
+      <PluginPackageOutput Include="$(OutputPath)**\*.dll" />
+    </ItemGroup>
+
+    <Copy SourceFiles="@(PluginPackageOutput)"
+          DestinationFolder="$(PluginPackageDir)\%(RecursiveDir)" />
+    <Copy SourceFiles="$(ToandevModelPath)"
+          DestinationFiles="$(PluginPackageDir)\model.onnx" />
   </Target>
 </Project>
