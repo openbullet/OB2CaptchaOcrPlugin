@@ -24,8 +24,13 @@ internal static class ToandevCaptchaOcr
     private static readonly Lazy<InferenceSession> Session = new(CreateSession);
     private static bool resolverRegistered;
 
-    public static string Solve(string base64)
+    public static string Solve(string base64, int expectedLength = 0)
     {
+        if (expectedLength < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(expectedLength));
+        }
+
         var input = Preprocess(base64);
         var session = Session.Value;
         var inputName = session.InputMetadata.Keys.First();
@@ -49,7 +54,7 @@ internal static class ToandevCaptchaOcr
 
         var sequenceLength = checked((int)dimensions[1]);
         var classCount = checked((int)dimensions[2]);
-        return Decode(logits, sequenceLength, classCount);
+        return Decode(logits, sequenceLength, classCount, expectedLength);
     }
 
     private static InferenceSession CreateSession()
@@ -245,12 +250,21 @@ internal static class ToandevCaptchaOcr
 
     private static float Normalize(byte value) => ((value / 255f) - 0.5f) / 0.5f;
 
-    private static string Decode(ReadOnlySpan<float> logits, int sequenceLength, int classCount)
+    private static string Decode(
+        ReadOnlySpan<float> logits,
+        int sequenceLength,
+        int classCount,
+        int expectedLength)
     {
+        if (expectedLength > 0)
+        {
+            return DecodeCtcWithExpectedLength(logits, sequenceLength, classCount, expectedLength);
+        }
+
         var result = new char[sequenceLength];
         var resultLength = 0;
 
-        // The model emits one class distribution per character position.
+        // The model emits one class distribution per sequence timestep.
         // Class 0 is EOS (end of string); classes 1..N map to the vocabulary above.
         for (var step = 0; step < sequenceLength; step++)
         {
@@ -275,6 +289,163 @@ internal static class ToandevCaptchaOcr
         return new string(result, 0, resultLength);
     }
 
+    private static string DecodeCtcWithExpectedLength(
+        ReadOnlySpan<float> logits,
+        int sequenceLength,
+        int classCount,
+        int expectedLength)
+    {
+        const int beamWidth = 50;
+        var activeSequenceLength = GetActiveSequenceLength(logits, sequenceLength, classCount);
+        var beams = new Dictionary<string, BeamScore>
+        {
+            [string.Empty] = new(0f, float.NegativeInfinity)
+        };
+        var logProbabilities = new float[classCount];
+
+        // CTC emits many timesteps for a short string. Prefix beam search combines paths that
+        // differ only by repeated characters or blank timesteps, while enforcing the known length.
+        for (var step = 0; step < activeSequenceLength; step++)
+        {
+            var offset = step * classCount;
+            LogSoftmax(logits[offset..(offset + classCount)], logProbabilities);
+            var nextBeams = new Dictionary<string, BeamScore>();
+
+            foreach (var (prefix, score) in beams)
+            {
+                var totalScore = LogSumExp(score.Blank, score.NonBlank);
+                UpdateBlank(nextBeams, prefix, totalScore + logProbabilities[0]);
+
+                for (var classIndex = 1; classIndex < classCount; classIndex++)
+                {
+                    var vocabIndex = classIndex - 1;
+
+                    if (vocabIndex >= Vocab.Length)
+                    {
+                        continue;
+                    }
+
+                    var character = Vocab[vocabIndex];
+                    var characterScore = logProbabilities[classIndex];
+                    var repeatedCharacter = prefix.Length > 0 && prefix[^1] == character;
+
+                    if (repeatedCharacter)
+                    {
+                        UpdateNonBlank(nextBeams, prefix, score.NonBlank + characterScore);
+                    }
+
+                    if (prefix.Length >= expectedLength)
+                    {
+                        continue;
+                    }
+
+                    var extendedPrefix = prefix + character;
+                    var extensionScore = repeatedCharacter
+                        ? score.Blank + characterScore
+                        : totalScore + characterScore;
+                    UpdateNonBlank(nextBeams, extendedPrefix, extensionScore);
+                }
+            }
+
+            beams = nextBeams
+                .OrderByDescending(pair => LogSumExp(pair.Value.Blank, pair.Value.NonBlank))
+                .Take(beamWidth)
+                .ToDictionary();
+        }
+
+        var bestMatch = beams
+            .Where(pair => pair.Key.Length == expectedLength)
+            .OrderByDescending(pair => LogSumExp(pair.Value.Blank, pair.Value.NonBlank))
+            .Select(pair => pair.Key)
+            .FirstOrDefault();
+
+        if (bestMatch is null)
+        {
+            throw new InvalidOperationException(
+                $"The OCR model could not produce a solution with exactly {expectedLength} characters");
+        }
+
+        return bestMatch;
+    }
+
+    private static int GetActiveSequenceLength(
+        ReadOnlySpan<float> logits,
+        int sequenceLength,
+        int classCount)
+    {
+        for (var step = 0; step < sequenceLength; step++)
+        {
+            var offset = step * classCount;
+
+            if (ArgMax(logits[offset..(offset + classCount)]) == 0)
+            {
+                return step;
+            }
+        }
+
+        return sequenceLength;
+    }
+
+    private static void LogSoftmax(ReadOnlySpan<float> logits, Span<float> output)
+    {
+        var max = logits[0];
+
+        for (var i = 1; i < logits.Length; i++)
+        {
+            max = Math.Max(max, logits[i]);
+        }
+
+        var sum = 0d;
+
+        for (var i = 0; i < logits.Length; i++)
+        {
+            sum += Math.Exp(logits[i] - max);
+        }
+
+        var logSum = max + Math.Log(sum);
+
+        for (var i = 0; i < logits.Length; i++)
+        {
+            output[i] = (float)(logits[i] - logSum);
+        }
+    }
+
+    private static void UpdateBlank(Dictionary<string, BeamScore> beams, string prefix, float score)
+    {
+        if (!beams.TryGetValue(prefix, out var current))
+        {
+            current = new(float.NegativeInfinity, float.NegativeInfinity);
+        }
+
+        beams[prefix] = current with { Blank = LogSumExp(current.Blank, score) };
+    }
+
+    private static void UpdateNonBlank(Dictionary<string, BeamScore> beams, string prefix, float score)
+    {
+        if (!beams.TryGetValue(prefix, out var current))
+        {
+            current = new(float.NegativeInfinity, float.NegativeInfinity);
+        }
+
+        beams[prefix] = current with { NonBlank = LogSumExp(current.NonBlank, score) };
+    }
+
+    private static float LogSumExp(float left, float right)
+    {
+        if (float.IsNegativeInfinity(left))
+        {
+            return right;
+        }
+
+        if (float.IsNegativeInfinity(right))
+        {
+            return left;
+        }
+
+        var max = Math.Max(left, right);
+        return max + MathF.Log(MathF.Exp(left - max) + MathF.Exp(right - max));
+    }
+
     private static int ArgMax(ReadOnlySpan<float> values)
     {
         var bestIndex = 0;
@@ -293,4 +464,8 @@ internal static class ToandevCaptchaOcr
 
         return bestIndex;
     }
+
+    private readonly record struct BeamScore(
+        float Blank = float.NegativeInfinity,
+        float NonBlank = float.NegativeInfinity);
 }

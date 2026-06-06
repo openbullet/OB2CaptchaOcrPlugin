@@ -25,7 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\Examples\001.gif" Link="Examples\001.gif" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Examples\*.*" LinkBase="Examples" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\OB2CaptchaOcrPlugin\Models\Toandev\model.onnx"
              Link="Models\Toandev\model.onnx"
              CopyToOutputDirectory="PreserveNewest"
