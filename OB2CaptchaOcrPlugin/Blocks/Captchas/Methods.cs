@@ -1,3 +1,4 @@
+using OB2CaptchaOcrPlugin.Inference;
 using RuriLib.Attributes;
 using RuriLib.Logging;
 using RuriLib.Models.Bots;
@@ -23,6 +24,13 @@ public static class Methods
             throw new ArgumentException("The captcha image cannot be empty", nameof(base64));
         }
 
-        throw new NotSupportedException("Local captcha OCR inference has not been implemented yet");
+        var solution = model switch
+        {
+            CaptchaOcrModel.Toandev => ToandevCaptchaOcr.Solve(base64),
+            _ => throw new NotSupportedException($"The OCR model {model} is not supported")
+        };
+
+        data.Logger.Log($"Got solution: {solution}", LogColors.ElectricBlue);
+        return solution;
     }
 }

@@ -51,3 +51,6 @@ You can override the model path if needed:
 ```powershell
 dotnet msbuild OB2CaptchaOcrPlugin\OB2CaptchaOcrPlugin.csproj -t:PackagePlugin -p:ToandevModelPath=C:\path\to\model.onnx
 ```
+
+The package includes ONNX Runtime native assets under the `runtimes` folder for Windows x64/arm64,
+Linux x64/arm64 and macOS arm64.

@@ -36,11 +36,21 @@
     <MakeDir Directories="$(PluginPackageDir)" />
 
     <ItemGroup>
-      <PluginPackageOutput Include="$(OutputPath)**\*.dll" />
+      <PluginManagedDependency Include="$(OutputPath)Microsoft.ML.OnnxRuntime.dll" />
+      <PluginManagedDependency Include="$(OutputPath)System.Numerics.Tensors.dll" />
+      <PluginNativeDependency Include="$(OutputPath)runtimes\**\onnxruntime*.dll" />
+      <PluginNativeDependency Include="$(OutputPath)runtimes\**\libonnxruntime*.so" />
+      <PluginNativeDependency Include="$(OutputPath)runtimes\**\libonnxruntime*.dylib" />
     </ItemGroup>
 
-    <Copy SourceFiles="@(PluginPackageOutput)"
-          DestinationFolder="$(PluginPackageDir)\%(RecursiveDir)" />
+    <Copy SourceFiles="$(TargetPath)"
+          DestinationFolder="$(PluginPackageDir)" />
+    <Copy SourceFiles="@(PluginManagedDependency)"
+          DestinationFolder="$(PluginPackageDir)"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(PluginNativeDependency)"
+          DestinationFolder="$(PluginPackageDir)\runtimes\%(RecursiveDir)"
+          SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(ToandevModelPath)"
           DestinationFiles="$(PluginPackageDir)\model.onnx" />
   </Target>
