@@ -5,7 +5,7 @@ using RuriLib.Models.Blocks;
 using RuriLib.Models.Blocks.Settings;
 using RuriLib.Models.Bots;
 
-namespace OB2TestPlugin.Blocks.Functions
+namespace OB2CaptchaOcrPlugin.Blocks.Functions
 {
     [RuriLib.Attributes.BlockCategory("Calculator", "Blocks that allow to perform operations on number", "#9acd32")]
     public static class Methods
@@ -22,7 +22,7 @@ namespace OB2TestPlugin.Blocks.Functions
     }
 }
 
-namespace OB2TestPlugin.Blocks.Images
+namespace OB2CaptchaOcrPlugin.Blocks.Images
 {
     [RuriLib.Attributes.BlockCategory("Images", "Blocks that allow to work with images", "#ffae42")]
     public static class Methods

@@ -1,7 +1,7 @@
-# OB2PluginSample
-Sample plugin for OpenBullet 2 with a dependency.
+# OB2CaptchaOcrPlugin
+Captcha OCR plugin for OpenBullet 2.
 
-This sample targets `.NET 10` and supports two development workflows for `RuriLib`:
+This plugin targets `.NET 10` and supports two development workflows for `RuriLib`:
 
 ## 1. Develop against the OpenBullet2 source tree
 If you clone this repository next to the main `OpenBullet2` repository, the plugin automatically uses a project reference to `..\OpenBullet2\RuriLib\RuriLib.csproj`.
@@ -20,7 +20,7 @@ Example:
 dotnet build -p:OpenBullet2PluginSdkDir=C:\path\to\ob2-plugin-sdk
 ```
 
-The sample marks `RuriLib` as `Private=false`, so it is used for compilation but is not copied to the plugin output. That avoids shipping a duplicate copy of a core OpenBullet 2 assembly with the plugin.
+The plugin marks `RuriLib` as `Private=false`, so it is used for compilation but is not copied to the plugin output. That avoids shipping a duplicate copy of a core OpenBullet 2 assembly with the plugin.
 
 ## Documentation
 For user-facing plugin and external library documentation, see the docs site:
