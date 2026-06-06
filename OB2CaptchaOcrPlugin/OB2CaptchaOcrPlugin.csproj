@@ -5,10 +5,6 @@
     <RuriLibAssemblyPath>$(OpenBullet2PluginSdkDir)\RuriLib.dll</RuriLibAssemblyPath>
   </PropertyGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\CalculatorLib\CalculatorLib.csproj" />
-  </ItemGroup>
-
   <ItemGroup Condition="Exists('$(RuriLibProjectPath)')">
     <ProjectReference Include="$(RuriLibProjectPath)" Private="false" />
   </ItemGroup>

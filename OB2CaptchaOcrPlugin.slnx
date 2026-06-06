@@ -4,6 +4,5 @@
     <File Path="Directory.Build.props" />
     <File Path="README.md" />
   </Folder>
-  <Project Path="CalculatorLib/CalculatorLib.csproj" />
   <Project Path="OB2CaptchaOcrPlugin/OB2CaptchaOcrPlugin.csproj" />
 </Solution>
