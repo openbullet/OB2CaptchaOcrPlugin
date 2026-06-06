@@ -1,0 +1,88 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - '*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish plugin
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate tag
+        id: version
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME}"
+
+          if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Tag '${version}' is not a valid release tag. Expected format: 1.0.0" >&2
+            exit 1
+          fi
+
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "assembly_version=${version}.0" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout plugin
+        uses: actions/checkout@v4
+
+      - name: Checkout OpenBullet2
+        uses: actions/checkout@v4
+        with:
+          repository: openbullet/OpenBullet2
+          path: OpenBullet2
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Download Toandev ONNX model
+        shell: bash
+        run: |
+          mkdir -p OB2CaptchaOcrPlugin/Models/Toandev
+          curl --fail --location \
+            --output OB2CaptchaOcrPlugin/Models/Toandev/model.onnx \
+            https://huggingface.co/toandev/OCR-for-Captcha/resolve/main/model.onnx
+
+      - name: Restore
+        run: dotnet restore OB2CaptchaOcrPlugin.slnx -p:OpenBullet2Root="${{ github.workspace }}/OpenBullet2"
+
+      - name: Test
+        run: >
+          dotnet test OB2CaptchaOcrPlugin.Tests/OB2CaptchaOcrPlugin.Tests.csproj
+          -c Release
+          -p:OpenBullet2Root="${{ github.workspace }}/OpenBullet2"
+          -p:Version="${{ steps.version.outputs.version }}"
+          -p:AssemblyVersion="${{ steps.version.outputs.assembly_version }}"
+          -p:FileVersion="${{ steps.version.outputs.assembly_version }}"
+          -p:InformationalVersion="${{ steps.version.outputs.version }}"
+
+      - name: Build plugin package
+        run: >
+          dotnet msbuild OB2CaptchaOcrPlugin/OB2CaptchaOcrPlugin.csproj
+          -t:PackagePlugin
+          -p:Configuration=Release
+          -p:OpenBullet2Root="${{ github.workspace }}/OpenBullet2"
+          -p:Version="${{ steps.version.outputs.version }}"
+          -p:AssemblyVersion="${{ steps.version.outputs.assembly_version }}"
+          -p:FileVersion="${{ steps.version.outputs.assembly_version }}"
+          -p:InformationalVersion="${{ steps.version.outputs.version }}"
+          -p:ContinuousIntegrationBuild=true
+
+      - name: Create release ZIP
+        shell: bash
+        run: |
+          cd artifacts/OB2CaptchaOcrPlugin
+          zip -r "../OB2CaptchaOcrPlugin-${{ steps.version.outputs.version }}.zip" .
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: OB2CaptchaOcrPlugin ${{ steps.version.outputs.version }}
+          files: artifacts/OB2CaptchaOcrPlugin-${{ steps.version.outputs.version }}.zip
