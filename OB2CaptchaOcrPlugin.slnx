@@ -5,4 +5,5 @@
     <File Path="README.md" />
   </Folder>
   <Project Path="OB2CaptchaOcrPlugin/OB2CaptchaOcrPlugin.csproj" />
+  <Project Path="OB2CaptchaOcrPlugin.Tests/OB2CaptchaOcrPlugin.Tests.csproj" />
 </Solution>
