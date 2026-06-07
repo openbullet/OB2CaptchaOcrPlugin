@@ -37,12 +37,13 @@ internal static class ToandevCaptchaOcr
         using var inputTensor = OrtValue.CreateTensorValueFromMemory(
             input,
             [1, InputChannels, InputHeight, InputWidth]);
+        using var runOptions = new RunOptions();
         var inputs = new Dictionary<string, OrtValue>
         {
             [inputName] = inputTensor
         };
 
-        using var outputs = session.Run(new RunOptions(), inputs, session.OutputNames);
+        using var outputs = session.Run(runOptions, inputs, session.OutputNames);
         var logits = outputs[0].GetTensorDataAsSpan<float>();
         var dimensions = outputs[0].GetTensorTypeAndShape().Shape;
 

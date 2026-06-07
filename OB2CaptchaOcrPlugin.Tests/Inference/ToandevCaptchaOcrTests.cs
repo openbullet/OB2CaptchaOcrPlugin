@@ -30,6 +30,19 @@ public class ToandevCaptchaOcrTests
         Assert.Equal(expected, solution);
     }
 
+    [Fact]
+    public async Task Solve_SupportsConcurrentCalls()
+    {
+        EnsureModelExists();
+        var base64 = ReadExampleAsBase64("001.gif");
+
+        var solutions = await Task.WhenAll(
+            Enumerable.Range(0, 32)
+                .Select(_ => Task.Run(() => ToandevCaptchaOcr.Solve(base64))));
+
+        Assert.All(solutions, solution => Assert.Equal("uauwu", solution));
+    }
+
     private static void EnsureModelExists()
     {
         var modelPath = Path.Combine(AppContext.BaseDirectory, "Models", "Toandev", "model.onnx");
